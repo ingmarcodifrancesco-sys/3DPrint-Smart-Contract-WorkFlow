@@ -1,309 +1,463 @@
-# 🧾 3D Printing Process Tracker (Smart Contract)
 
-## 📌 Overview
+# PrintingProcessTracker
 
-Smart contract Solidity per tracciare l’intero **processo di stampa 3D** garantendo:
+Smart contract Solidity per tracciare e certificare il processo di stampa 3D tramite una macchina a stati on-chain.
 
-* tracciabilità end-to-end
-* integrità dei dati (hash)
-* auditabilità del processo
-* separazione dei ruoli
+Il contratto consente di gestire più job di stampa, assegnare i ruoli operativi per ciascun job e registrare i riferimenti ai documenti principali del processo, come dataset di manufacturing e certificazione finale.
 
-Il sistema segue un workflow strutturato che replica i diagrammi di processo forniti.
+## Obiettivo
 
----
+Il contratto modella il workflow di certificazione del processo di stampa 3D, permettendo di:
 
-## 🚀 Funzionalità principali
+- creare un job in stato iniziale `Draft`
+- assegnare i soggetti coinvolti nel processo
+- caricare il dataset del manufacturing
+- validare il dataset
+- avviare e concludere la produzione
+- eseguire il QA test
+- emettere la certificazione finale del processo
 
-### ✅ Workflow completo
+## Caratteristiche principali
 
-Il contratto implementa il seguente ciclo di vita:
+- gestione **multi-job**
+- workflow basato su **macchina a stati**
+- ruoli assegnati **per singolo job**
+- supporto a **expert validator opzionale**
+- memorizzazione di:
+  - hash del dataset
+  - URI del dataset
+  - hash della certificazione
+  - URI della certificazione
+- tracciamento motivazioni di rifiuto
+- eventi on-chain per audit trail
 
-```text
-Draft → JobCreated → Started → Done → Verified → Certified
-```
+## Stati del workflow
 
-Supporta **due varianti di diagramma**:
-
-* con `visualTest()`
-* con `visualTestFinal()`
-
-Entrambe portano allo stato `Verified`.
-
----
-
-## 👥 Attori (Ruoli)
-
-| Ruolo                | Descrizione                            |
-| -------------------- | -------------------------------------- |
-| **Owner**            | Gestisce i ruoli                       |
-| **Data Validator**   | Inizializza il sistema e crea il draft |
-| **Manufacturer**     | Gestisce la produzione                 |
-| **QA Verifier**      | Esegue il test visivo                  |
-| **Expert Validator** | Emette la certificazione               |
-
----
-
-## 🔁 Workflow dettagliato
-
-### 1. Setup sistema
-
-```ts
-setUpUsers(manufacturer, qaVerifier, expertValidator)
-```
-
----
-
-### 2. Creazione Draft (Data Validator)
-
-```ts
-createDraft(jobId)
-```
-
----
-
-### 3. Creazione Job (Manufacturer)
-
-```ts
-createJob(jobId, printerSettingsHash, modelHash, printerIdHash)
-```
-
----
-
-### 4. Avvio produzione
-
-```ts
-startProduction(jobId)
-```
-
----
-
-### 5. Aggiornamento progresso
-
-```ts
-updateProgress(jobId, progress, evidenceHash)
-```
-
-Esempio:
-
-* 10%
-* 50%
-* 90%
-
----
-
-### 6. Fine produzione
-
-```ts
-endProduction(jobId)
-```
-
----
-
-### 7. Verifica QA (due modalità)
-
-#### Variante 1
-
-```ts
-visualTest(jobId, qaReportHash)
-```
-
-#### Variante 2 (compatibilità diagramma)
-
-```ts
-visualTestFinal(jobId, qaReportHash)
-```
-
----
-
-### 8. Certificazione finale
-
-```ts
-issueCertification(jobId, certificateHash)
-```
-
----
-
-## 📊 Stato del Job
+Il contratto usa il seguente enum:
 
 ```solidity
-enum Status {
+enum State {
     None,
     Draft,
     JobCreated,
+    JobValidated,
     Started,
     Done,
     Verified,
     Certified
 }
-```
+````
 
----
+### Significato degli stati
 
-## 📦 Architettura dati
+* `None`: job inesistente
+* `Draft`: job creato ma non ancora avviato
+* `JobCreated`: dataset di manufacturing caricato
+* `JobValidated`: dataset validato
+* `Started`: produzione avviata
+* `Done`: produzione conclusa
+* `Verified`: QA completato con esito positivo
+* `Certified`: certificazione finale emessa
 
-### On-chain
+## Ruoli coinvolti
 
-* stato del job
-* progressi
-* timestamp
-* hash dei dati
-* certificazione finale
+### Manufacturer
 
-### Off-chain
+È il soggetto che deploya il contratto ed è il primo manufacturer abilitato.
 
-* file STL / GCODE
-* JSON setting stampante
-* immagini / video
-* log macchina
-* report QA
-* certificati PDF
+Può:
 
----
+* creare i job
+* configurare gli utenti del job
+* caricare il dataset di manufacturing
+* avviare la produzione
+* concludere la produzione
 
-## 🔐 Gestione Hash
+### Data Validator
 
-Tutti i dati sono salvati come `bytes32`.
+Valida il dataset del processo di manufacturing.
 
-### Esempio JSON setting
+Può:
 
-```json
-{
-  "layer_height": 0.2,
-  "nozzle_temp": 210,
-  "bed_temp": 60,
-  "speed": 50,
-  "material": "PLA"
+* approvare il dataset
+* rifiutare il dataset con una motivazione
+
+### QA Verifier
+
+Esegue il controllo qualità sul processo concluso.
+
+Può:
+
+* approvare il QA
+* rifiutare il QA con una motivazione
+
+### Expert Validator
+
+Ruolo opzionale. Se configurato, può emettere la certificazione finale.
+
+Può:
+
+* approvare la certificazione
+* rifiutare la certificazione con una motivazione
+
+## Struttura del job
+
+Ogni job contiene:
+
+* identificativo del job
+* owner del job
+* stato corrente
+* utenti assegnati
+* riferimento al dataset di manufacturing
+* riferimento al documento di certificazione
+* motivazioni di rifiuto
+* timestamp delle fasi principali
+
+## Documenti gestiti
+
+Il contratto non salva i documenti completi on-chain, ma ne salva un riferimento.
+
+Ogni documento è descritto tramite:
+
+* `hash`: impronta crittografica del documento
+* `uri`: riferimento esterno, per esempio IPFS
+* `timestamp`
+* `uploadedBy`
+
+### Esempio
+
+```solidity
+struct DocumentRef {
+    bytes32 hash;
+    string uri;
+    uint256 timestamp;
+    address uploadedBy;
 }
 ```
 
-### Calcolo hash (Node.js)
+## Sequenza tipica delle chiamate
 
-```ts
-import { keccak256, toHex } from "viem";
+### Flusso completo con expert validator
 
-const json = JSON.stringify(settings);
-const hash = keccak256(toHex(json));
-```
+1. `createDraftJob()`
+2. `setUpUsers(jobId, dataValidator, qaVerifier, expertValidator)`
+3. `uploadManufacturingDataset(jobId, datasetHash, datasetURI)`
+4. `verifyDataset(jobId, true, "")`
+5. `startProduction(jobId)`
+6. `endProduction(jobId)`
+7. `qaTest(jobId, true, "")`
+8. `issueCertification(jobId, true, certificationHash, certificationURI, "")`
 
----
+### Flusso senza expert validator
 
-## 🛠️ Setup progetto
+1. `createDraftJob()`
+2. `setUpUsers(jobId, dataValidator, qaVerifier, address(0))`
+3. `uploadManufacturingDataset(jobId, datasetHash, datasetURI)`
+4. `verifyDataset(jobId, true, "")`
+5. `startProduction(jobId)`
+6. `endProduction(jobId)`
+7. `qaTest(jobId, true, "")`
 
-### Prerequisiti
+In questo caso il job termina nello stato `Verified`.
 
-* Node.js ≥ 18 (consigliato 22)
+## Setup del progetto
+
+## Requisiti
+
+* Node.js
 * npm
+* Hardhat
 
----
-
-### Installazione
+## Installazione
 
 ```bash
-git clone <repo>
-cd smart-contract
 npm install
 ```
 
----
+Se il progetto non è ancora configurato con Hardhat:
 
-### Compilazione
+```bash
+npm install --save-dev hardhat @nomicfoundation/hardhat-toolbox
+```
+
+## Configurazione Solidity
+
+Nel file `hardhat.config.ts` usare una versione compatibile con il contratto:
+
+```ts
+import "@nomicfoundation/hardhat-toolbox";
+import { HardhatUserConfig } from "hardhat/config";
+
+const config: HardhatUserConfig = {
+  solidity: "0.8.24",
+};
+
+export default config;
+```
+
+## Compilazione
 
 ```bash
 npx hardhat compile
 ```
 
----
-
-### Avvio nodo locale
-
-```bash
-npx hardhat node
-```
-
----
-
-### Deploy
-
-```bash
-npx hardhat run scripts/deploy.ts --network localhost
-```
-
----
-
-### Test
+## Esecuzione test
 
 ```bash
 npx hardhat test
 ```
 
----
+## Deploy
 
-## 🧪 Copertura test
+Esempio base di script di deploy:
 
-I test coprono:
+```ts
+import { ethers } from "hardhat";
 
-* gestione ruoli
-* creazione draft
-* creazione job
-* avvio produzione
-* aggiornamento progressi
-* fine produzione
-* QA test (`visualTest` + `visualTestFinal`)
-* certificazione finale
-* errori e revert
-* workflow completo (happy path)
+async function main() {
+  const Factory = await ethers.getContractFactory("PrintingProcessTracker");
+  const contract = await Factory.deploy();
+  await contract.waitForDeployment();
 
----
+  console.log("PrintingProcessTracker deployed at:", await contract.getAddress());
+}
 
-## 📡 Eventi
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});
+```
 
-Il contratto emette eventi per ogni fase:
+Esecuzione:
 
-* `DraftCreated`
-* `JobCreated`
+```bash
+npx hardhat run scripts/deploy.ts
+```
+
+## Funzioni principali
+
+### `createDraftJob()`
+
+Crea un nuovo job nello stato `Draft`.
+
+### `setUpUsers(uint256 jobId, address dataValidator, address qaVerifier, address expertValidator)`
+
+Configura gli utenti del job.
+
+Vincoli:
+
+* solo il manufacturer proprietario del job
+* solo se il job è in stato `Draft`
+* `dataValidator` obbligatorio
+* `qaVerifier` obbligatorio
+* `expertValidator` opzionale
+
+Per non impostare l'expert validator usare:
+
+```text
+0x0000000000000000000000000000000000000000
+```
+
+### `uploadManufacturingDataset(uint256 jobId, bytes32 datasetHash, string datasetURI)`
+
+Carica il dataset del processo di stampa.
+
+Vincoli:
+
+* solo il manufacturer proprietario del job
+* solo in stato `Draft`
+* utenti già configurati
+
+### `verifyDataset(uint256 jobId, bool approved, string reason)`
+
+Valida o rifiuta il dataset.
+
+Vincoli:
+
+* solo il `dataValidator` assegnato al job
+* solo in stato `JobCreated`
+
+Se `approved == false`, `reason` deve essere valorizzato.
+
+### `startProduction(uint256 jobId)`
+
+Porta il job da `JobValidated` a `Started`.
+
+### `endProduction(uint256 jobId)`
+
+Porta il job da `Started` a `Done`.
+
+### `qaTest(uint256 jobId, bool passed, string reason)`
+
+Esegue il QA test.
+
+Vincoli:
+
+* solo il `qaVerifier` assegnato al job
+* solo in stato `Done`
+
+Se `passed == false`, il job resta in `Done`.
+
+### `issueCertification(uint256 jobId, bool approved, bytes32 certificationHash, string certificationURI, string reason)`
+
+Emette o rifiuta la certificazione finale.
+
+Vincoli:
+
+* solo il `expertValidator` assegnato al job
+* solo in stato `Verified`
+
+Se `approved == false`, il job resta in `Verified`.
+
+## Getter utili
+
+### `getJobCore(jobId)`
+
+Restituisce:
+
+* id
+* owner
+* stato
+
+### `getJobState(jobId)`
+
+Restituisce lo stato corrente del job.
+
+### `getJobUsers(jobId)`
+
+Restituisce gli utenti assegnati al job.
+
+### `getManufacturingDataset(jobId)`
+
+Restituisce i dati del dataset di manufacturing.
+
+### `getCertificationDocument(jobId)`
+
+Restituisce i dati del documento di certificazione.
+
+### `getJobTimestamps(jobId)`
+
+Restituisce i timestamp principali del workflow.
+
+### `nextJobId()`
+
+Restituisce il prossimo job id disponibile.
+
+### `isManufacturer(address account)`
+
+Verifica se un indirizzo è manufacturer.
+
+## Errori custom
+
+Il contratto utilizza custom errors per ridurre il gas e migliorare la leggibilità.
+
+Principali errori:
+
+* `Unauthorized()`
+* `InvalidAddress()`
+* `JobNotFound(uint256 jobId)`
+* `InvalidState(uint256 jobId, State expected, State actual)`
+* `EmptyHash()`
+* `EmptyString()`
+* `NotJobOwner(uint256 jobId, address caller, address owner)`
+* `UsersNotConfigured(uint256 jobId)`
+
+## Eventi principali
+
+* `ManufacturerSet`
+* `JobDraftCreated`
+* `JobUsersConfigured`
+* `StateChanged`
+* `ManufacturingDatasetUploaded`
+* `DatasetVerificationResult`
 * `ProductionStarted`
-* `ProgressUpdated`
 * `ProductionEnded`
-* `ProductVerified`
-* `ProductCertified`
+* `QaTestResult`
+* `CertificationDecision`
 
----
+Questi eventi consentono di ricostruire l’intero audit trail on-chain del processo.
 
-## 🧠 Best practices adottate
+## Esempio d’uso
 
-* ❌ niente dati pesanti on-chain
-* ✅ uso hash per integrità
-* ✅ controllo ruoli rigoroso
-* ✅ progress tracking incrementale
-* ✅ eventi per audit e monitoring
+### Creazione job
 
----
+```ts
+await tracker.connect(manufacturer).createDraftJob();
+```
 
-## ⚠️ Note importanti
+### Setup utenti
 
-* Il contract NON salva file o JSON completi
-* Tutti i contenuti devono stare off-chain
-* Gli hash devono essere calcolati lato backend
+```ts
+await tracker.connect(manufacturer).setUpUsers(
+  1,
+  dataValidator.address,
+  qaVerifier.address,
+  expertValidator.address
+);
+```
 
----
+### Upload dataset
 
-## 🔮 Estensioni future
+```ts
+await tracker.connect(manufacturer).uploadManufacturingDataset(
+  1,
+  "0x1111111111111111111111111111111111111111111111111111111111111111",
+  "ipfs://dataset-1"
+);
+```
 
-Possibili evoluzioni:
+### Validazione dataset
 
-* ❌ gestione errori (`rejectJob`)
-* 🔁 retry produzione
-* 📦 batch production
-* 🌐 integrazione IPFS
-* 📡 integrazione IoT stampante
-* 🧠 AI per controllo qualità
-* 🔗 integrazione ERP / MES
+```ts
+await tracker.connect(dataValidator).verifyDataset(1, true, "");
+```
 
----
+### Produzione
 
-## 📄 Licenza
+```ts
+await tracker.connect(manufacturer).startProduction(1);
+await tracker.connect(manufacturer).endProduction(1);
+```
+
+### QA
+
+```ts
+await tracker.connect(qaVerifier).qaTest(1, true, "");
+```
+
+### Certificazione
+
+```ts
+await tracker.connect(expertValidator).issueCertification(
+  1,
+  true,
+  "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "ipfs://cert-1",
+  ""
+);
+```
+
+## Note progettuali
+
+* `expertValidator` è opzionale
+* se l’expert non è configurato, nessuno può invocare `issueCertification`
+* in assenza di expert il flusso si ferma a `Verified`
+* il contratto salva riferimenti ai documenti, non i documenti completi
+* il modello è adatto a sistemi off-chain che conservano dataset e certificati su IPFS, database o document management system
+
+## Possibili estensioni future
+
+* storico completo dei documenti caricati
+* gestione di più manufacturer con privilegi differenziati
+* assegnazione per-job anche del manufacturer operativo
+* reason codes più strutturati
+* certificazione automatica in assenza di expert
+* integrazione con NFT o attestati digitali
+* firme digitali dei documenti off-chain
+
+## Licenza
 
 MIT
 
----
+
+
