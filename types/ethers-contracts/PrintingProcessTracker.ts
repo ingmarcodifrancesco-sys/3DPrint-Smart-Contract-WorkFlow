@@ -4,74 +4,56 @@
 import type { BaseContract, BigNumberish, BytesLike, FunctionFragment, Result, Interface, EventFragment, AddressLike, ContractRunner, ContractMethod, Listener } from "ethers"
 import type { TypedContractEvent, TypedDeferredTopicFilter, TypedEventLog, TypedLogDescription, TypedListener, TypedContractMethod } from "./common.js"
   
-export declare namespace PrintingProcessTracker {
-      
-    export type PrintJobStruct = {id: BigNumberish, printerSettingsHash: BytesLike, modelHash: BytesLike, printerIdHash: BytesLike, qaReportHash: BytesLike, certificateHash: BytesLike, status: BigNumberish, progress: BigNumberish, createdAt: BigNumberish, startedAt: BigNumberish, endedAt: BigNumberish, verifiedAt: BigNumberish, certifiedAt: BigNumberish, createdBy: AddressLike, exists: boolean}
-
-    export type PrintJobStructOutput = [id: bigint, printerSettingsHash: string, modelHash: string, printerIdHash: string, qaReportHash: string, certificateHash: string, status: bigint, progress: bigint, createdAt: bigint, startedAt: bigint, endedAt: bigint, verifiedAt: bigint, certifiedAt: bigint, createdBy: string, exists: boolean] & {id: bigint, printerSettingsHash: string, modelHash: string, printerIdHash: string, qaReportHash: string, certificateHash: string, status: bigint, progress: bigint, createdAt: bigint, startedAt: bigint, endedAt: bigint, verifiedAt: bigint, certifiedAt: bigint, createdBy: string, exists: boolean }
-  
-
-    export type ProgressEntryStruct = {progress: BigNumberish, timestamp: BigNumberish, evidenceHash: BytesLike}
-
-    export type ProgressEntryStructOutput = [progress: bigint, timestamp: bigint, evidenceHash: string] & {progress: bigint, timestamp: bigint, evidenceHash: string }
-  
-    }
 
   export interface PrintingProcessTrackerInterface extends Interface {
-    getFunction(nameOrSignature: "createDraft" | "createJob" | "dataValidators" | "endProduction" | "expertValidators" | "getJob" | "getProgressCount" | "getProgressEntry" | "issueCertification" | "manufacturers" | "owner" | "qaVerifiers" | "setDataValidator" | "setExpertValidator" | "setManufacturer" | "setQaVerifier" | "setUpUsers" | "startProduction" | "updateProgress" | "visualTest" | "visualTestFinal"): FunctionFragment;
+    getFunction(nameOrSignature: "contractDeployer" | "createDraftJob" | "endProduction" | "getCertificationDocument" | "getJobCore" | "getJobState" | "getJobTimestamps" | "getJobUsers" | "getManufacturingDataset" | "isManufacturer" | "issueCertification" | "manufacturers" | "nextJobId" | "qaTest" | "setUpUsers" | "startProduction" | "uploadManufacturingDataset" | "verifyDataset"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "DraftCreated" | "JobCreated" | "ProductCertified" | "ProductVerified" | "ProductionEnded" | "ProductionStarted" | "ProgressUpdated" | "RoleUpdated"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "CertificationDecision" | "DatasetVerificationResult" | "JobDraftCreated" | "JobUsersConfigured" | "ManufacturerSet" | "ManufacturingDatasetUploaded" | "ProductionEnded" | "ProductionStarted" | "QaTestResult" | "StateChanged"): EventFragment;
 
-    encodeFunctionData(functionFragment: 'createDraft', values: [BigNumberish]): string;
-encodeFunctionData(functionFragment: 'createJob', values: [BigNumberish, BytesLike, BytesLike, BytesLike]): string;
-encodeFunctionData(functionFragment: 'dataValidators', values: [AddressLike]): string;
+    encodeFunctionData(functionFragment: 'contractDeployer', values?: undefined): string;
+encodeFunctionData(functionFragment: 'createDraftJob', values?: undefined): string;
 encodeFunctionData(functionFragment: 'endProduction', values: [BigNumberish]): string;
-encodeFunctionData(functionFragment: 'expertValidators', values: [AddressLike]): string;
-encodeFunctionData(functionFragment: 'getJob', values: [BigNumberish]): string;
-encodeFunctionData(functionFragment: 'getProgressCount', values: [BigNumberish]): string;
-encodeFunctionData(functionFragment: 'getProgressEntry', values: [BigNumberish, BigNumberish]): string;
-encodeFunctionData(functionFragment: 'issueCertification', values: [BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'getCertificationDocument', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'getJobCore', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'getJobState', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'getJobTimestamps', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'getJobUsers', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'getManufacturingDataset', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'isManufacturer', values: [AddressLike]): string;
+encodeFunctionData(functionFragment: 'issueCertification', values: [BigNumberish, boolean, BytesLike, string, string]): string;
 encodeFunctionData(functionFragment: 'manufacturers', values: [AddressLike]): string;
-encodeFunctionData(functionFragment: 'owner', values?: undefined): string;
-encodeFunctionData(functionFragment: 'qaVerifiers', values: [AddressLike]): string;
-encodeFunctionData(functionFragment: 'setDataValidator', values: [AddressLike, boolean]): string;
-encodeFunctionData(functionFragment: 'setExpertValidator', values: [AddressLike, boolean]): string;
-encodeFunctionData(functionFragment: 'setManufacturer', values: [AddressLike, boolean]): string;
-encodeFunctionData(functionFragment: 'setQaVerifier', values: [AddressLike, boolean]): string;
-encodeFunctionData(functionFragment: 'setUpUsers', values: [AddressLike, AddressLike, AddressLike]): string;
+encodeFunctionData(functionFragment: 'nextJobId', values?: undefined): string;
+encodeFunctionData(functionFragment: 'qaTest', values: [BigNumberish, boolean, string]): string;
+encodeFunctionData(functionFragment: 'setUpUsers', values: [BigNumberish, AddressLike, AddressLike, AddressLike]): string;
 encodeFunctionData(functionFragment: 'startProduction', values: [BigNumberish]): string;
-encodeFunctionData(functionFragment: 'updateProgress', values: [BigNumberish, BigNumberish, BytesLike]): string;
-encodeFunctionData(functionFragment: 'visualTest', values: [BigNumberish, BytesLike]): string;
-encodeFunctionData(functionFragment: 'visualTestFinal', values: [BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'uploadManufacturingDataset', values: [BigNumberish, BytesLike, string]): string;
+encodeFunctionData(functionFragment: 'verifyDataset', values: [BigNumberish, boolean, string]): string;
 
-    decodeFunctionResult(functionFragment: 'createDraft', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'createJob', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'dataValidators', data: BytesLike): Result;
+    decodeFunctionResult(functionFragment: 'contractDeployer', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'createDraftJob', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'endProduction', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'expertValidators', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'getJob', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'getProgressCount', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'getProgressEntry', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getCertificationDocument', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getJobCore', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getJobState', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getJobTimestamps', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getJobUsers', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getManufacturingDataset', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'isManufacturer', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'issueCertification', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'manufacturers', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'owner', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'qaVerifiers', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'setDataValidator', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'setExpertValidator', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'setManufacturer', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'setQaVerifier', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'nextJobId', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'qaTest', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setUpUsers', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'startProduction', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'updateProgress', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'visualTest', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'uploadManufacturingDataset', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'verifyDataset', data: BytesLike): Result;
   }
 
   
-    export namespace DraftCreatedEvent {
-      export type InputTuple = [jobId: BigNumberish, dataValidator: AddressLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, dataValidator: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, dataValidator: string, timestamp: bigint };
+    export namespace CertificationDecisionEvent {
+      export type InputTuple = [jobId: BigNumberish, approved: boolean, certificationHash: BytesLike, certificationURI: string, reason: string, expertValidator: AddressLike];
+      export type OutputTuple = [jobId: bigint, approved: boolean, certificationHash: string, certificationURI: string, reason: string, expertValidator: string];
+      export interface OutputObject {jobId: bigint, approved: boolean, certificationHash: string, certificationURI: string, reason: string, expertValidator: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -80,10 +62,10 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
   
 
-    export namespace JobCreatedEvent {
-      export type InputTuple = [jobId: BigNumberish, printerSettingsHash: BytesLike, modelHash: BytesLike, printerIdHash: BytesLike, manufacturer: AddressLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, printerSettingsHash: string, modelHash: string, printerIdHash: string, manufacturer: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, printerSettingsHash: string, modelHash: string, printerIdHash: string, manufacturer: string, timestamp: bigint };
+    export namespace DatasetVerificationResultEvent {
+      export type InputTuple = [jobId: BigNumberish, approved: boolean, reason: string, validator: AddressLike];
+      export type OutputTuple = [jobId: bigint, approved: boolean, reason: string, validator: string];
+      export interface OutputObject {jobId: bigint, approved: boolean, reason: string, validator: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -92,10 +74,10 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
   
 
-    export namespace ProductCertifiedEvent {
-      export type InputTuple = [jobId: BigNumberish, expertValidator: AddressLike, certificateHash: BytesLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, expertValidator: string, certificateHash: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, expertValidator: string, certificateHash: string, timestamp: bigint };
+    export namespace JobDraftCreatedEvent {
+      export type InputTuple = [jobId: BigNumberish, owner: AddressLike];
+      export type OutputTuple = [jobId: bigint, owner: string];
+      export interface OutputObject {jobId: bigint, owner: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -104,10 +86,34 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
   
 
-    export namespace ProductVerifiedEvent {
-      export type InputTuple = [jobId: BigNumberish, qaVerifier: AddressLike, qaReportHash: BytesLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, qaVerifier: string, qaReportHash: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, qaVerifier: string, qaReportHash: string, timestamp: bigint };
+    export namespace JobUsersConfiguredEvent {
+      export type InputTuple = [jobId: BigNumberish, dataValidator: AddressLike, qaVerifier: AddressLike, expertValidator: AddressLike];
+      export type OutputTuple = [jobId: bigint, dataValidator: string, qaVerifier: string, expertValidator: string];
+      export interface OutputObject {jobId: bigint, dataValidator: string, qaVerifier: string, expertValidator: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace ManufacturerSetEvent {
+      export type InputTuple = [account: AddressLike, enabled: boolean];
+      export type OutputTuple = [account: string, enabled: boolean];
+      export interface OutputObject {account: string, enabled: boolean };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace ManufacturingDatasetUploadedEvent {
+      export type InputTuple = [jobId: BigNumberish, datasetHash: BytesLike, datasetURI: string, uploadedBy: AddressLike];
+      export type OutputTuple = [jobId: bigint, datasetHash: string, datasetURI: string, uploadedBy: string];
+      export interface OutputObject {jobId: bigint, datasetHash: string, datasetURI: string, uploadedBy: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -117,9 +123,9 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
   
 
     export namespace ProductionEndedEvent {
-      export type InputTuple = [jobId: BigNumberish, manufacturer: AddressLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, manufacturer: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, manufacturer: string, timestamp: bigint };
+      export type InputTuple = [jobId: BigNumberish, manufacturer: AddressLike];
+      export type OutputTuple = [jobId: bigint, manufacturer: string];
+      export interface OutputObject {jobId: bigint, manufacturer: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -129,9 +135,9 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
   
 
     export namespace ProductionStartedEvent {
-      export type InputTuple = [jobId: BigNumberish, manufacturer: AddressLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, manufacturer: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, manufacturer: string, timestamp: bigint };
+      export type InputTuple = [jobId: BigNumberish, manufacturer: AddressLike];
+      export type OutputTuple = [jobId: bigint, manufacturer: string];
+      export interface OutputObject {jobId: bigint, manufacturer: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -140,10 +146,10 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
   
 
-    export namespace ProgressUpdatedEvent {
-      export type InputTuple = [jobId: BigNumberish, progress: BigNumberish, evidenceHash: BytesLike, timestamp: BigNumberish];
-      export type OutputTuple = [jobId: bigint, progress: bigint, evidenceHash: string, timestamp: bigint];
-      export interface OutputObject {jobId: bigint, progress: bigint, evidenceHash: string, timestamp: bigint };
+    export namespace QaTestResultEvent {
+      export type InputTuple = [jobId: BigNumberish, passed: boolean, reason: string, qaVerifier: AddressLike];
+      export type OutputTuple = [jobId: bigint, passed: boolean, reason: string, qaVerifier: string];
+      export interface OutputObject {jobId: bigint, passed: boolean, reason: string, qaVerifier: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -152,10 +158,10 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
   
 
-    export namespace RoleUpdatedEvent {
-      export type InputTuple = [role: string, account: AddressLike, enabled: boolean];
-      export type OutputTuple = [role: string, account: string, enabled: boolean];
-      export interface OutputObject {role: string, account: string, enabled: boolean };
+    export namespace StateChangedEvent {
+      export type InputTuple = [jobId: BigNumberish, previousState: BigNumberish, newState: BigNumberish];
+      export type OutputTuple = [jobId: bigint, previousState: bigint, newState: bigint];
+      export interface OutputObject {jobId: bigint, previousState: bigint, newState: bigint };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -198,26 +204,18 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
     
     
-    createDraft: TypedContractMethod<
-      [jobId: BigNumberish, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    createJob: TypedContractMethod<
-      [jobId: BigNumberish, printerSettingsHash: BytesLike, modelHash: BytesLike, printerIdHash: BytesLike, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    dataValidators: TypedContractMethod<
-      [arg0: AddressLike, ],
-      [boolean],
+    contractDeployer: TypedContractMethod<
+      [],
+      [string],
       'view'
+    >
+    
+
+    
+    createDraftJob: TypedContractMethod<
+      [],
+      [bigint],
+      'nonpayable'
     >
     
 
@@ -230,23 +228,23 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
     
 
     
-    expertValidators: TypedContractMethod<
-      [arg0: AddressLike, ],
-      [boolean],
-      'view'
-    >
-    
-
-    
-    getJob: TypedContractMethod<
+    getCertificationDocument: TypedContractMethod<
       [jobId: BigNumberish, ],
-      [PrintingProcessTracker.PrintJobStructOutput],
+      [[string, string, bigint, string] & {hash: string, uri: string, timestamp: bigint, uploadedBy: string }],
       'view'
     >
     
 
     
-    getProgressCount: TypedContractMethod<
+    getJobCore: TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[bigint, string, bigint] & {id: bigint, owner: string, state: bigint }],
+      'view'
+    >
+    
+
+    
+    getJobState: TypedContractMethod<
       [jobId: BigNumberish, ],
       [bigint],
       'view'
@@ -254,16 +252,40 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
     
 
     
-    getProgressEntry: TypedContractMethod<
-      [jobId: BigNumberish, index: BigNumberish, ],
-      [PrintingProcessTracker.ProgressEntryStructOutput],
+    getJobTimestamps: TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[bigint, bigint, bigint, bigint, bigint, bigint] & {createdAt: bigint, validatedAt: bigint, startedAt: bigint, doneAt: bigint, verifiedAt: bigint, certifiedAt: bigint }],
+      'view'
+    >
+    
+
+    
+    getJobUsers: TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[string, string, string] & {dataValidator: string, qaVerifier: string, expertValidator: string }],
+      'view'
+    >
+    
+
+    
+    getManufacturingDataset: TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[string, string, bigint, string] & {hash: string, uri: string, timestamp: bigint, uploadedBy: string }],
+      'view'
+    >
+    
+
+    
+    isManufacturer: TypedContractMethod<
+      [account: AddressLike, ],
+      [boolean],
       'view'
     >
     
 
     
     issueCertification: TypedContractMethod<
-      [jobId: BigNumberish, _certificateHash: BytesLike, ],
+      [jobId: BigNumberish, approved: boolean, certificationHash: BytesLike, certificationURI: string, reason: string, ],
       [void],
       'nonpayable'
     >
@@ -278,48 +300,16 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
     
 
     
-    owner: TypedContractMethod<
+    nextJobId: TypedContractMethod<
       [],
-      [string],
+      [bigint],
       'view'
     >
     
 
     
-    qaVerifiers: TypedContractMethod<
-      [arg0: AddressLike, ],
-      [boolean],
-      'view'
-    >
-    
-
-    
-    setDataValidator: TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    setExpertValidator: TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    setManufacturer: TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    setQaVerifier: TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
+    qaTest: TypedContractMethod<
+      [jobId: BigNumberish, passed: boolean, reason: string, ],
       [void],
       'nonpayable'
     >
@@ -327,7 +317,7 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
     
     setUpUsers: TypedContractMethod<
-      [manufacturer: AddressLike, qaVerifier: AddressLike, expertValidator: AddressLike, ],
+      [jobId: BigNumberish, dataValidator: AddressLike, qaVerifier: AddressLike, expertValidator: AddressLike, ],
       [void],
       'nonpayable'
     >
@@ -342,24 +332,16 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
     
 
     
-    updateProgress: TypedContractMethod<
-      [jobId: BigNumberish, progress: BigNumberish, evidenceHash: BytesLike, ],
+    uploadManufacturingDataset: TypedContractMethod<
+      [jobId: BigNumberish, datasetHash: BytesLike, datasetURI: string, ],
       [void],
       'nonpayable'
     >
     
 
     
-    visualTest: TypedContractMethod<
-      [jobId: BigNumberish, qaReportHash: BytesLike, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    visualTestFinal: TypedContractMethod<
-      [jobId: BigNumberish, qaReportHash: BytesLike, ],
+    verifyDataset: TypedContractMethod<
+      [jobId: BigNumberish, approved: boolean, reason: string, ],
       [void],
       'nonpayable'
     >
@@ -368,48 +350,58 @@ decodeFunctionResult(functionFragment: 'visualTestFinal', data: BytesLike): Resu
 
     getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
-    getFunction(nameOrSignature: 'createDraft'): TypedContractMethod<
-      [jobId: BigNumberish, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'createJob'): TypedContractMethod<
-      [jobId: BigNumberish, printerSettingsHash: BytesLike, modelHash: BytesLike, printerIdHash: BytesLike, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'dataValidators'): TypedContractMethod<
-      [arg0: AddressLike, ],
-      [boolean],
+    getFunction(nameOrSignature: 'contractDeployer'): TypedContractMethod<
+      [],
+      [string],
       'view'
+    >;
+getFunction(nameOrSignature: 'createDraftJob'): TypedContractMethod<
+      [],
+      [bigint],
+      'nonpayable'
     >;
 getFunction(nameOrSignature: 'endProduction'): TypedContractMethod<
       [jobId: BigNumberish, ],
       [void],
       'nonpayable'
     >;
-getFunction(nameOrSignature: 'expertValidators'): TypedContractMethod<
-      [arg0: AddressLike, ],
-      [boolean],
-      'view'
-    >;
-getFunction(nameOrSignature: 'getJob'): TypedContractMethod<
+getFunction(nameOrSignature: 'getCertificationDocument'): TypedContractMethod<
       [jobId: BigNumberish, ],
-      [PrintingProcessTracker.PrintJobStructOutput],
+      [[string, string, bigint, string] & {hash: string, uri: string, timestamp: bigint, uploadedBy: string }],
       'view'
     >;
-getFunction(nameOrSignature: 'getProgressCount'): TypedContractMethod<
+getFunction(nameOrSignature: 'getJobCore'): TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[bigint, string, bigint] & {id: bigint, owner: string, state: bigint }],
+      'view'
+    >;
+getFunction(nameOrSignature: 'getJobState'): TypedContractMethod<
       [jobId: BigNumberish, ],
       [bigint],
       'view'
     >;
-getFunction(nameOrSignature: 'getProgressEntry'): TypedContractMethod<
-      [jobId: BigNumberish, index: BigNumberish, ],
-      [PrintingProcessTracker.ProgressEntryStructOutput],
+getFunction(nameOrSignature: 'getJobTimestamps'): TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[bigint, bigint, bigint, bigint, bigint, bigint] & {createdAt: bigint, validatedAt: bigint, startedAt: bigint, doneAt: bigint, verifiedAt: bigint, certifiedAt: bigint }],
+      'view'
+    >;
+getFunction(nameOrSignature: 'getJobUsers'): TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[string, string, string] & {dataValidator: string, qaVerifier: string, expertValidator: string }],
+      'view'
+    >;
+getFunction(nameOrSignature: 'getManufacturingDataset'): TypedContractMethod<
+      [jobId: BigNumberish, ],
+      [[string, string, bigint, string] & {hash: string, uri: string, timestamp: bigint, uploadedBy: string }],
+      'view'
+    >;
+getFunction(nameOrSignature: 'isManufacturer'): TypedContractMethod<
+      [account: AddressLike, ],
+      [boolean],
       'view'
     >;
 getFunction(nameOrSignature: 'issueCertification'): TypedContractMethod<
-      [jobId: BigNumberish, _certificateHash: BytesLike, ],
+      [jobId: BigNumberish, approved: boolean, certificationHash: BytesLike, certificationURI: string, reason: string, ],
       [void],
       'nonpayable'
     >;
@@ -418,38 +410,18 @@ getFunction(nameOrSignature: 'manufacturers'): TypedContractMethod<
       [boolean],
       'view'
     >;
-getFunction(nameOrSignature: 'owner'): TypedContractMethod<
+getFunction(nameOrSignature: 'nextJobId'): TypedContractMethod<
       [],
-      [string],
+      [bigint],
       'view'
     >;
-getFunction(nameOrSignature: 'qaVerifiers'): TypedContractMethod<
-      [arg0: AddressLike, ],
-      [boolean],
-      'view'
-    >;
-getFunction(nameOrSignature: 'setDataValidator'): TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'setExpertValidator'): TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'setManufacturer'): TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'setQaVerifier'): TypedContractMethod<
-      [account: AddressLike, enabled: boolean, ],
+getFunction(nameOrSignature: 'qaTest'): TypedContractMethod<
+      [jobId: BigNumberish, passed: boolean, reason: string, ],
       [void],
       'nonpayable'
     >;
 getFunction(nameOrSignature: 'setUpUsers'): TypedContractMethod<
-      [manufacturer: AddressLike, qaVerifier: AddressLike, expertValidator: AddressLike, ],
+      [jobId: BigNumberish, dataValidator: AddressLike, qaVerifier: AddressLike, expertValidator: AddressLike, ],
       [void],
       'nonpayable'
     >;
@@ -458,63 +430,68 @@ getFunction(nameOrSignature: 'startProduction'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
-getFunction(nameOrSignature: 'updateProgress'): TypedContractMethod<
-      [jobId: BigNumberish, progress: BigNumberish, evidenceHash: BytesLike, ],
+getFunction(nameOrSignature: 'uploadManufacturingDataset'): TypedContractMethod<
+      [jobId: BigNumberish, datasetHash: BytesLike, datasetURI: string, ],
       [void],
       'nonpayable'
     >;
-getFunction(nameOrSignature: 'visualTest'): TypedContractMethod<
-      [jobId: BigNumberish, qaReportHash: BytesLike, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'visualTestFinal'): TypedContractMethod<
-      [jobId: BigNumberish, qaReportHash: BytesLike, ],
+getFunction(nameOrSignature: 'verifyDataset'): TypedContractMethod<
+      [jobId: BigNumberish, approved: boolean, reason: string, ],
       [void],
       'nonpayable'
     >;
 
-    getEvent(key: 'DraftCreated'): TypedContractEvent<DraftCreatedEvent.InputTuple, DraftCreatedEvent.OutputTuple, DraftCreatedEvent.OutputObject>;
-getEvent(key: 'JobCreated'): TypedContractEvent<JobCreatedEvent.InputTuple, JobCreatedEvent.OutputTuple, JobCreatedEvent.OutputObject>;
-getEvent(key: 'ProductCertified'): TypedContractEvent<ProductCertifiedEvent.InputTuple, ProductCertifiedEvent.OutputTuple, ProductCertifiedEvent.OutputObject>;
-getEvent(key: 'ProductVerified'): TypedContractEvent<ProductVerifiedEvent.InputTuple, ProductVerifiedEvent.OutputTuple, ProductVerifiedEvent.OutputObject>;
+    getEvent(key: 'CertificationDecision'): TypedContractEvent<CertificationDecisionEvent.InputTuple, CertificationDecisionEvent.OutputTuple, CertificationDecisionEvent.OutputObject>;
+getEvent(key: 'DatasetVerificationResult'): TypedContractEvent<DatasetVerificationResultEvent.InputTuple, DatasetVerificationResultEvent.OutputTuple, DatasetVerificationResultEvent.OutputObject>;
+getEvent(key: 'JobDraftCreated'): TypedContractEvent<JobDraftCreatedEvent.InputTuple, JobDraftCreatedEvent.OutputTuple, JobDraftCreatedEvent.OutputObject>;
+getEvent(key: 'JobUsersConfigured'): TypedContractEvent<JobUsersConfiguredEvent.InputTuple, JobUsersConfiguredEvent.OutputTuple, JobUsersConfiguredEvent.OutputObject>;
+getEvent(key: 'ManufacturerSet'): TypedContractEvent<ManufacturerSetEvent.InputTuple, ManufacturerSetEvent.OutputTuple, ManufacturerSetEvent.OutputObject>;
+getEvent(key: 'ManufacturingDatasetUploaded'): TypedContractEvent<ManufacturingDatasetUploadedEvent.InputTuple, ManufacturingDatasetUploadedEvent.OutputTuple, ManufacturingDatasetUploadedEvent.OutputObject>;
 getEvent(key: 'ProductionEnded'): TypedContractEvent<ProductionEndedEvent.InputTuple, ProductionEndedEvent.OutputTuple, ProductionEndedEvent.OutputObject>;
 getEvent(key: 'ProductionStarted'): TypedContractEvent<ProductionStartedEvent.InputTuple, ProductionStartedEvent.OutputTuple, ProductionStartedEvent.OutputObject>;
-getEvent(key: 'ProgressUpdated'): TypedContractEvent<ProgressUpdatedEvent.InputTuple, ProgressUpdatedEvent.OutputTuple, ProgressUpdatedEvent.OutputObject>;
-getEvent(key: 'RoleUpdated'): TypedContractEvent<RoleUpdatedEvent.InputTuple, RoleUpdatedEvent.OutputTuple, RoleUpdatedEvent.OutputObject>;
+getEvent(key: 'QaTestResult'): TypedContractEvent<QaTestResultEvent.InputTuple, QaTestResultEvent.OutputTuple, QaTestResultEvent.OutputObject>;
+getEvent(key: 'StateChanged'): TypedContractEvent<StateChangedEvent.InputTuple, StateChangedEvent.OutputTuple, StateChangedEvent.OutputObject>;
 
     filters: {
       
-      'DraftCreated(uint256,address,uint256)': TypedContractEvent<DraftCreatedEvent.InputTuple, DraftCreatedEvent.OutputTuple, DraftCreatedEvent.OutputObject>;
-      DraftCreated: TypedContractEvent<DraftCreatedEvent.InputTuple, DraftCreatedEvent.OutputTuple, DraftCreatedEvent.OutputObject>;
+      'CertificationDecision(uint256,bool,bytes32,string,string,address)': TypedContractEvent<CertificationDecisionEvent.InputTuple, CertificationDecisionEvent.OutputTuple, CertificationDecisionEvent.OutputObject>;
+      CertificationDecision: TypedContractEvent<CertificationDecisionEvent.InputTuple, CertificationDecisionEvent.OutputTuple, CertificationDecisionEvent.OutputObject>;
     
 
-      'JobCreated(uint256,bytes32,bytes32,bytes32,address,uint256)': TypedContractEvent<JobCreatedEvent.InputTuple, JobCreatedEvent.OutputTuple, JobCreatedEvent.OutputObject>;
-      JobCreated: TypedContractEvent<JobCreatedEvent.InputTuple, JobCreatedEvent.OutputTuple, JobCreatedEvent.OutputObject>;
+      'DatasetVerificationResult(uint256,bool,string,address)': TypedContractEvent<DatasetVerificationResultEvent.InputTuple, DatasetVerificationResultEvent.OutputTuple, DatasetVerificationResultEvent.OutputObject>;
+      DatasetVerificationResult: TypedContractEvent<DatasetVerificationResultEvent.InputTuple, DatasetVerificationResultEvent.OutputTuple, DatasetVerificationResultEvent.OutputObject>;
     
 
-      'ProductCertified(uint256,address,bytes32,uint256)': TypedContractEvent<ProductCertifiedEvent.InputTuple, ProductCertifiedEvent.OutputTuple, ProductCertifiedEvent.OutputObject>;
-      ProductCertified: TypedContractEvent<ProductCertifiedEvent.InputTuple, ProductCertifiedEvent.OutputTuple, ProductCertifiedEvent.OutputObject>;
+      'JobDraftCreated(uint256,address)': TypedContractEvent<JobDraftCreatedEvent.InputTuple, JobDraftCreatedEvent.OutputTuple, JobDraftCreatedEvent.OutputObject>;
+      JobDraftCreated: TypedContractEvent<JobDraftCreatedEvent.InputTuple, JobDraftCreatedEvent.OutputTuple, JobDraftCreatedEvent.OutputObject>;
     
 
-      'ProductVerified(uint256,address,bytes32,uint256)': TypedContractEvent<ProductVerifiedEvent.InputTuple, ProductVerifiedEvent.OutputTuple, ProductVerifiedEvent.OutputObject>;
-      ProductVerified: TypedContractEvent<ProductVerifiedEvent.InputTuple, ProductVerifiedEvent.OutputTuple, ProductVerifiedEvent.OutputObject>;
+      'JobUsersConfigured(uint256,address,address,address)': TypedContractEvent<JobUsersConfiguredEvent.InputTuple, JobUsersConfiguredEvent.OutputTuple, JobUsersConfiguredEvent.OutputObject>;
+      JobUsersConfigured: TypedContractEvent<JobUsersConfiguredEvent.InputTuple, JobUsersConfiguredEvent.OutputTuple, JobUsersConfiguredEvent.OutputObject>;
     
 
-      'ProductionEnded(uint256,address,uint256)': TypedContractEvent<ProductionEndedEvent.InputTuple, ProductionEndedEvent.OutputTuple, ProductionEndedEvent.OutputObject>;
+      'ManufacturerSet(address,bool)': TypedContractEvent<ManufacturerSetEvent.InputTuple, ManufacturerSetEvent.OutputTuple, ManufacturerSetEvent.OutputObject>;
+      ManufacturerSet: TypedContractEvent<ManufacturerSetEvent.InputTuple, ManufacturerSetEvent.OutputTuple, ManufacturerSetEvent.OutputObject>;
+    
+
+      'ManufacturingDatasetUploaded(uint256,bytes32,string,address)': TypedContractEvent<ManufacturingDatasetUploadedEvent.InputTuple, ManufacturingDatasetUploadedEvent.OutputTuple, ManufacturingDatasetUploadedEvent.OutputObject>;
+      ManufacturingDatasetUploaded: TypedContractEvent<ManufacturingDatasetUploadedEvent.InputTuple, ManufacturingDatasetUploadedEvent.OutputTuple, ManufacturingDatasetUploadedEvent.OutputObject>;
+    
+
+      'ProductionEnded(uint256,address)': TypedContractEvent<ProductionEndedEvent.InputTuple, ProductionEndedEvent.OutputTuple, ProductionEndedEvent.OutputObject>;
       ProductionEnded: TypedContractEvent<ProductionEndedEvent.InputTuple, ProductionEndedEvent.OutputTuple, ProductionEndedEvent.OutputObject>;
     
 
-      'ProductionStarted(uint256,address,uint256)': TypedContractEvent<ProductionStartedEvent.InputTuple, ProductionStartedEvent.OutputTuple, ProductionStartedEvent.OutputObject>;
+      'ProductionStarted(uint256,address)': TypedContractEvent<ProductionStartedEvent.InputTuple, ProductionStartedEvent.OutputTuple, ProductionStartedEvent.OutputObject>;
       ProductionStarted: TypedContractEvent<ProductionStartedEvent.InputTuple, ProductionStartedEvent.OutputTuple, ProductionStartedEvent.OutputObject>;
     
 
-      'ProgressUpdated(uint256,uint8,bytes32,uint256)': TypedContractEvent<ProgressUpdatedEvent.InputTuple, ProgressUpdatedEvent.OutputTuple, ProgressUpdatedEvent.OutputObject>;
-      ProgressUpdated: TypedContractEvent<ProgressUpdatedEvent.InputTuple, ProgressUpdatedEvent.OutputTuple, ProgressUpdatedEvent.OutputObject>;
+      'QaTestResult(uint256,bool,string,address)': TypedContractEvent<QaTestResultEvent.InputTuple, QaTestResultEvent.OutputTuple, QaTestResultEvent.OutputObject>;
+      QaTestResult: TypedContractEvent<QaTestResultEvent.InputTuple, QaTestResultEvent.OutputTuple, QaTestResultEvent.OutputObject>;
     
 
-      'RoleUpdated(string,address,bool)': TypedContractEvent<RoleUpdatedEvent.InputTuple, RoleUpdatedEvent.OutputTuple, RoleUpdatedEvent.OutputObject>;
-      RoleUpdated: TypedContractEvent<RoleUpdatedEvent.InputTuple, RoleUpdatedEvent.OutputTuple, RoleUpdatedEvent.OutputObject>;
+      'StateChanged(uint256,uint8,uint8)': TypedContractEvent<StateChangedEvent.InputTuple, StateChangedEvent.OutputTuple, StateChangedEvent.OutputObject>;
+      StateChanged: TypedContractEvent<StateChangedEvent.InputTuple, StateChangedEvent.OutputTuple, StateChangedEvent.OutputObject>;
     
     };
   }

@@ -1,627 +1,494 @@
 import { expect } from "chai";
 import { network } from "hardhat";
+import type { PrintingProcessTracker } from "../types/ethers-contracts/PrintingProcessTracker.ts";
+const { ethers } = await network.connect();
 
 describe("PrintingProcessTracker", function () {
-  const ZERO_HASH = "0x" + "0".repeat(64);
+  let tracker: PrintingProcessTracker;
 
-  function dummyHash(hexChar: string) {
-    return "0x" + hexChar.repeat(64);
-  }
+  let manufacturer: any;
+  let otherManufacturer: any;
+  let dataValidator: any;
+  let qaVerifier: any;
+  let expertValidator: any;
+  let unauthorized: any;
 
-  async function deployFixture() {
-    const { ethers } = await network.connect();
+  const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
+  const ZERO_BYTES32 =
+      "0x0000000000000000000000000000000000000000000000000000000000000000";
 
-    const [
-      owner,
-      dataValidator,
+  const DATASET_HASH =
+      "0x1111111111111111111111111111111111111111111111111111111111111111";
+  const DATASET_HASH_2 =
+      "0x2222222222222222222222222222222222222222222222222222222222222222";
+  const CERT_HASH =
+      "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
+  beforeEach(async function () {
+    [
       manufacturer,
+      otherManufacturer,
+      dataValidator,
       qaVerifier,
       expertValidator,
-      otherUser,
+      unauthorized,
     ] = await ethers.getSigners();
 
-    const contract = await ethers.deployContract("PrintingProcessTracker");
-    await contract.waitForDeployment();
-
-    return {
-      ethers,
-      contract,
-      owner,
-      dataValidator,
-      manufacturer,
-      qaVerifier,
-      expertValidator,
-      otherUser,
-    };
-  }
+    const Factory = await ethers.getContractFactory("PrintingProcessTracker");
+    tracker = await Factory.deploy();
+    await tracker.waitForDeployment();
+  });
 
   async function createDraftJob() {
-    const fixture = await deployFixture();
-    const { contract, owner } = fixture;
-
-    // il deployer è già Data Validator nel costruttore
-    await contract.connect(owner).createDraft(1);
-
-    return fixture;
+    const tx = await tracker.connect(manufacturer).createDraftJob();
+    await tx.wait();
+    return 1n;
   }
 
-  async function createJobCreated() {
-    const fixture = await createDraftJob();
-    const { contract, owner, manufacturer } = fixture;
-
-    await contract.connect(owner).setManufacturer(manufacturer.address, true);
-
-    await contract
+  async function setupUsers(jobId: bigint, withExpert = true) {
+    return tracker
         .connect(manufacturer)
-        .createJob(1, dummyHash("1"), dummyHash("2"), dummyHash("3"));
-
-    return fixture;
+        .setUpUsers(
+            jobId,
+            await dataValidator.getAddress(),
+            await qaVerifier.getAddress(),
+            withExpert ? await expertValidator.getAddress() : ZERO_ADDRESS
+        );
   }
 
-  async function createStartedJob() {
-    const fixture = await createJobCreated();
-    const { contract, manufacturer } = fixture;
-
-    await contract.connect(manufacturer).startProduction(1);
-
-    return fixture;
+  async function uploadDataset(jobId: bigint, hash = DATASET_HASH) {
+    return tracker
+        .connect(manufacturer)
+        .uploadManufacturingDataset(jobId, hash, "ipfs://dataset-1");
   }
 
-  async function createDoneJob() {
-    const fixture = await createStartedJob();
-    const { contract, manufacturer } = fixture;
-
-    await contract.connect(manufacturer).updateProgress(1, 50, dummyHash("a"));
-    await contract.connect(manufacturer).endProduction(1);
-
-    return fixture;
-  }
-
-  async function createVerifiedJobWithVisualTest() {
-    const fixture = await createDoneJob();
-    const { contract, owner, qaVerifier } = fixture;
-
-    await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
-    await contract.connect(qaVerifier).visualTest(1, dummyHash("b"));
-
-    return fixture;
-  }
-
-  async function createVerifiedJobWithVisualTestFinal() {
-    const fixture = await createDoneJob();
-    const { contract, owner, qaVerifier } = fixture;
-
-    await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
-    await contract.connect(qaVerifier).visualTestFinal(1, dummyHash("c"));
-
-    return fixture;
-  }
-
-  describe("Deployment", function () {
-    it("should set deployer as owner", async function () {
-      const { contract, owner } = await deployFixture();
-      expect(await contract.owner()).to.equal(owner.address);
+  describe("deployment", function () {
+    it("sets deployer as manufacturer", async function () {
+      expect(await tracker.contractDeployer()).to.equal(
+          await manufacturer.getAddress()
+      );
+      expect(
+          await tracker.isManufacturer(await manufacturer.getAddress())
+      ).to.equal(true);
     });
 
-    it("should assign deployer as data validator", async function () {
-      const { contract, owner } = await deployFixture();
-      expect(await contract.dataValidators(owner.address)).to.equal(true);
+    it("emits ManufacturerSet on deploy", async function () {
+      const Factory = await ethers.getContractFactory("PrintingProcessTracker");
+      const contract = await Factory.deploy();
+
+      await expect(contract.deploymentTransaction())
+          .to.emit(contract, "ManufacturerSet")
+          .withArgs(await manufacturer.getAddress(), true);
     });
   });
 
-  describe("Role management", function () {
-    it("should allow owner to set roles", async function () {
-      const { contract, owner, dataValidator, manufacturer, qaVerifier, expertValidator } =
-          await deployFixture();
+  describe("createDraftJob", function () {
+    it("creates a job in Draft state", async function () {
+      await expect(tracker.connect(manufacturer).createDraftJob())
+          .to.emit(tracker, "JobDraftCreated")
+          .withArgs(1, await manufacturer.getAddress());
 
-      await contract.connect(owner).setDataValidator(dataValidator.address, true);
-      await contract.connect(owner).setManufacturer(manufacturer.address, true);
-      await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
-      await contract.connect(owner).setExpertValidator(expertValidator.address, true);
+      expect(await tracker.nextJobId()).to.equal(2);
 
-      expect(await contract.dataValidators(dataValidator.address)).to.equal(true);
-      expect(await contract.manufacturers(manufacturer.address)).to.equal(true);
-      expect(await contract.qaVerifiers(qaVerifier.address)).to.equal(true);
-      expect(await contract.expertValidators(expertValidator.address)).to.equal(true);
+      const [id, owner, state] = await tracker.getJobCore(1);
+      expect(id).to.equal(1);
+      expect(owner).to.equal(await manufacturer.getAddress());
+      expect(state).to.equal(1); // Draft
     });
 
-    it("should not allow non-owner to set roles", async function () {
-      const { contract, manufacturer, otherUser } = await deployFixture();
-
+    it("reverts if caller is not manufacturer", async function () {
       await expect(
-          contract.connect(otherUser).setManufacturer(manufacturer.address, true)
-      ).to.be.revertedWith("Not owner");
+          tracker.connect(unauthorized).createDraftJob()
+      ).to.be.revertedWithCustomError(tracker, "Unauthorized");
     });
+  });
 
-    it("should allow data validator to call setUpUsers", async function () {
-      const { contract, owner, manufacturer, qaVerifier, expertValidator } =
-          await deployFixture();
+  describe("setUpUsers", function () {
+    it("allows setup only in Draft", async function () {
+      const jobId = await createDraftJob();
 
-      await contract
-          .connect(owner)
-          .setUpUsers(
-              manufacturer.address,
-              qaVerifier.address,
-              expertValidator.address
+      await expect(setupUsers(jobId))
+          .to.emit(tracker, "JobUsersConfigured")
+          .withArgs(
+              jobId,
+              await dataValidator.getAddress(),
+              await qaVerifier.getAddress(),
+              await expertValidator.getAddress()
           );
 
-      expect(await contract.manufacturers(manufacturer.address)).to.equal(true);
-      expect(await contract.qaVerifiers(qaVerifier.address)).to.equal(true);
-      expect(await contract.expertValidators(expertValidator.address)).to.equal(
-          true
-      );
+      const [dv, qa, ex] = await tracker.getJobUsers(jobId);
+      expect(dv).to.equal(await dataValidator.getAddress());
+      expect(qa).to.equal(await qaVerifier.getAddress());
+      expect(ex).to.equal(await expertValidator.getAddress());
     });
 
-    it("should not allow non-data-validator to call setUpUsers", async function () {
-      const { contract, manufacturer, qaVerifier, expertValidator, otherUser } =
-          await deployFixture();
+    it("allows expert validator to be optional", async function () {
+      const jobId = await createDraftJob();
+
+      await setupUsers(jobId, false);
+
+      const [dv, qa, ex] = await tracker.getJobUsers(jobId);
+      expect(dv).to.equal(await dataValidator.getAddress());
+      expect(qa).to.equal(await qaVerifier.getAddress());
+      expect(ex).to.equal(ZERO_ADDRESS);
+    });
+
+    it("reverts for zero dataValidator", async function () {
+      const jobId = await createDraftJob();
 
       await expect(
-          contract
-              .connect(otherUser)
+          tracker
+              .connect(manufacturer)
               .setUpUsers(
-                  manufacturer.address,
-                  qaVerifier.address,
-                  expertValidator.address
+                  jobId,
+                  ZERO_ADDRESS,
+                  await qaVerifier.getAddress(),
+                  await expertValidator.getAddress()
               )
-      ).to.be.revertedWith("Not data validator");
-    });
-  });
-
-  describe("Draft", function () {
-    it("should allow data validator to create a draft", async function () {
-      const { contract, owner } = await deployFixture();
-
-      await contract.connect(owner).createDraft(1);
-
-      const job = await contract.getJob(1);
-
-      expect(job.id).to.equal(1n);
-      expect(job.status).to.equal(1n); // Draft
-      expect(job.progress).to.equal(0n);
-      expect(job.exists).to.equal(true);
-      expect(job.createdBy).to.equal(owner.address);
-      expect(job.printerSettingsHash).to.equal(ZERO_HASH);
-      expect(job.modelHash).to.equal(ZERO_HASH);
-      expect(job.printerIdHash).to.equal(ZERO_HASH);
-      expect(job.qaReportHash).to.equal(ZERO_HASH);
-      expect(job.certificateHash).to.equal(ZERO_HASH);
+      ).to.be.revertedWithCustomError(tracker, "InvalidAddress");
     });
 
-    it("should not allow non-data-validator to create a draft", async function () {
-      const { contract, otherUser } = await deployFixture();
+    it("reverts for zero qaVerifier", async function () {
+      const jobId = await createDraftJob();
 
       await expect(
-          contract.connect(otherUser).createDraft(1)
-      ).to.be.revertedWith("Not data validator");
-    });
-
-    it("should not allow duplicate draft ids", async function () {
-      const { contract, owner } = await deployFixture();
-
-      await contract.connect(owner).createDraft(1);
-
-      await expect(contract.connect(owner).createDraft(1)).to.be.revertedWith(
-          "Job already exists"
-      );
-    });
-  });
-
-  describe("Job creation", function () {
-    it("should allow manufacturer to create job from draft", async function () {
-      const { contract, owner, manufacturer } = await createDraftJob();
-
-      await contract.connect(owner).setManufacturer(manufacturer.address, true);
-
-      await contract
-          .connect(manufacturer)
-          .createJob(1, dummyHash("1"), dummyHash("2"), dummyHash("3"));
-
-      const job = await contract.getJob(1);
-
-      expect(job.status).to.equal(2n); // JobCreated
-      expect(job.printerSettingsHash).to.equal(dummyHash("1"));
-      expect(job.modelHash).to.equal(dummyHash("2"));
-      expect(job.printerIdHash).to.equal(dummyHash("3"));
-    });
-
-    it("should not allow non-manufacturer to create job", async function () {
-      const { contract, otherUser } = await createDraftJob();
-
-      await expect(
-          contract
-              .connect(otherUser)
-              .createJob(1, dummyHash("1"), dummyHash("2"), dummyHash("3"))
-      ).to.be.revertedWith("Not manufacturer");
-    });
-
-    it("should reject createJob if job is not in Draft status", async function () {
-      const { contract, manufacturer } = await createJobCreated();
-
-      await expect(
-          contract
+          tracker
               .connect(manufacturer)
-              .createJob(1, dummyHash("4"), dummyHash("5"), dummyHash("6"))
-      ).to.be.revertedWith("Job not in Draft status");
+              .setUpUsers(
+                  jobId,
+                  await dataValidator.getAddress(),
+                  ZERO_ADDRESS,
+                  await expertValidator.getAddress()
+              )
+      ).to.be.revertedWithCustomError(tracker, "InvalidAddress");
     });
 
-    it("should reject zero settings hash", async function () {
-      const { contract, owner, manufacturer } = await createDraftJob();
-
-      await contract.connect(owner).setManufacturer(manufacturer.address, true);
+    it("reverts if not job owner", async function () {
+      const jobId = await createDraftJob();
 
       await expect(
-          contract
+          tracker
+              .connect(otherManufacturer)
+              .setUpUsers(
+                  jobId,
+                  await dataValidator.getAddress(),
+                  await qaVerifier.getAddress(),
+                  await expertValidator.getAddress()
+              )
+      ).to.be.revertedWithCustomError(tracker, "Unauthorized");
+    });
+
+    it("reverts if state is not Draft", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
+      await uploadDataset(jobId);
+
+      await expect(
+          tracker
               .connect(manufacturer)
-              .createJob(1, ZERO_HASH, dummyHash("2"), dummyHash("3"))
-      ).to.be.revertedWith("Invalid settings hash");
+              .setUpUsers(
+                  jobId,
+                  await dataValidator.getAddress(),
+                  await qaVerifier.getAddress(),
+                  await expertValidator.getAddress()
+              )
+      )
+          .to.be.revertedWithCustomError(tracker, "InvalidState")
+          .withArgs(jobId, 1, 2); // expected Draft, actual JobCreated
     });
   });
 
-  describe("Production start", function () {
-    it("should allow manufacturer to start production", async function () {
-      const {contract, manufacturer} = await createJobCreated();
+  describe("uploadManufacturingDataset", function () {
+    it("uploads dataset and moves Draft -> JobCreated", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
 
-      await contract.connect(manufacturer).startProduction(1);
+      await expect(uploadDataset(jobId))
+          .to.emit(tracker, "ManufacturingDatasetUploaded")
+          .withArgs(jobId, DATASET_HASH, "ipfs://dataset-1", await manufacturer.getAddress());
 
-      const job = await contract.getJob(1);
+      expect(await tracker.getJobState(jobId)).to.equal(2); // JobCreated
 
-      expect(job.status).to.equal(3n); // Started
-      expect(job.startedAt).to.not.equal(0n);
+      const [hash, uri, , uploadedBy] = await tracker.getManufacturingDataset(jobId);
+      expect(hash).to.equal(DATASET_HASH);
+      expect(uri).to.equal("ipfs://dataset-1");
+      expect(uploadedBy).to.equal(await manufacturer.getAddress());
     });
 
-    it("should not allow non-manufacturer to start production", async function () {
-      const {contract, otherUser} = await createJobCreated();
+    it("reverts if users are not configured", async function () {
+      const jobId = await createDraftJob();
 
-      await expect(
-          contract.connect(otherUser).startProduction(1)
-      ).to.be.revertedWith("Not manufacturer");
+      await expect(uploadDataset(jobId))
+          .to.be.revertedWithCustomError(tracker, "UsersNotConfigured")
+          .withArgs(jobId);
     });
 
-    it("should reject startProduction if job is not in JobCreated status", async function () {
-      const { contract, owner, manufacturer } = await createDraftJob();
-
-      await contract.connect(owner).setManufacturer(manufacturer.address, true);
+    it("reverts on empty hash", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
 
       await expect(
-          contract.connect(manufacturer).startProduction(1)
-      ).to.be.revertedWith("Job not in JobCreated status");
+          tracker
+              .connect(manufacturer)
+              .uploadManufacturingDataset(jobId, ZERO_BYTES32, "ipfs://dataset-1")
+      ).to.be.revertedWithCustomError(tracker, "EmptyHash");
+    });
+
+    it("reverts on empty uri", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
+
+      await expect(
+          tracker
+              .connect(manufacturer)
+              .uploadManufacturingDataset(jobId, DATASET_HASH, "")
+      ).to.be.revertedWithCustomError(tracker, "EmptyString");
     });
   });
 
-  describe("Progress tracking", function () {
-    it("should update progress while job is started", async function () {
-      const { contract, manufacturer } = await createStartedJob();
-
-      await contract.connect(manufacturer).updateProgress(1, 25, dummyHash("a"));
-      await contract.connect(manufacturer).updateProgress(1, 80, dummyHash("b"));
-
-      const job = await contract.getJob(1);
-      expect(job.progress).to.equal(80n);
-
-      const count = await contract.getProgressCount(1);
-      expect(count).to.equal(2n);
-
-      const first = await contract.getProgressEntry(1, 0);
-      const second = await contract.getProgressEntry(1, 1);
-
-      expect(first.progress).to.equal(25n);
-      expect(first.evidenceHash).to.equal(dummyHash("a"));
-
-      expect(second.progress).to.equal(80n);
-      expect(second.evidenceHash).to.equal(dummyHash("b"));
-    });
-
-    it("should reject progress update if job is not started", async function () {
-      const { contract, manufacturer } = await createJobCreated();
+  describe("verifyDataset", function () {
+    it("approves dataset and moves JobCreated -> JobValidated", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
+      await uploadDataset(jobId);
 
       await expect(
-          contract.connect(manufacturer).updateProgress(1, 10, dummyHash("a"))
-      ).to.be.revertedWith("Job not in Started status");
+          tracker.connect(dataValidator).verifyDataset(jobId, true, "")
+      )
+          .to.emit(tracker, "DatasetVerificationResult")
+          .withArgs(jobId, true, "", await dataValidator.getAddress());
+
+      expect(await tracker.getJobState(jobId)).to.equal(3); // JobValidated
     });
 
-    it("should reject progress above 100", async function () {
-      const { contract, manufacturer } = await createStartedJob();
+    it("rejects dataset and moves JobCreated -> Draft", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
+      await uploadDataset(jobId);
 
       await expect(
-          contract.connect(manufacturer).updateProgress(1, 101, dummyHash("a"))
-      ).to.be.revertedWith("Progress must be <= 100");
+          tracker
+              .connect(dataValidator)
+              .verifyDataset(jobId, false, "dataset incompleto")
+      )
+          .to.emit(tracker, "DatasetVerificationResult")
+          .withArgs(jobId, false, "dataset incompleto", await dataValidator.getAddress());
+
+      expect(await tracker.getJobState(jobId)).to.equal(1); // Draft
     });
 
-    it("should reject progress going backwards", async function () {
-      const { contract, manufacturer } = await createStartedJob();
-
-      await contract.connect(manufacturer).updateProgress(1, 90, dummyHash("a"));
+    it("reverts on rejection without reason", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
+      await uploadDataset(jobId);
 
       await expect(
-          contract.connect(manufacturer).updateProgress(1, 80, dummyHash("b"))
-      ).to.be.revertedWith("Progress cannot go backwards");
+          tracker.connect(dataValidator).verifyDataset(jobId, false, "")
+      ).to.be.revertedWithCustomError(tracker, "EmptyString");
+    });
+
+    it("reverts if caller is not assigned dataValidator", async function () {
+      const jobId = await createDraftJob();
+      await setupUsers(jobId);
+      await uploadDataset(jobId);
+
+      await expect(
+          tracker.connect(unauthorized).verifyDataset(jobId, true, "")
+      ).to.be.revertedWithCustomError(tracker, "Unauthorized");
     });
   });
 
-  describe("Production end", function () {
-    it("should allow manufacturer to end production", async function () {
-      const { contract, manufacturer } = await createStartedJob();
+  describe("production flow", function () {
+    async function moveToValidated(jobId: bigint) {
+      await setupUsers(jobId);
+      await uploadDataset(jobId);
+      await tracker.connect(dataValidator).verifyDataset(jobId, true, "");
+    }
 
-      await contract.connect(manufacturer).updateProgress(1, 60, dummyHash("a"));
-      await contract.connect(manufacturer).endProduction(1);
+    it("moves JobValidated -> Started -> Done", async function () {
+      const jobId = await createDraftJob();
+      await moveToValidated(jobId);
 
-      const job = await contract.getJob(1);
+      await expect(tracker.connect(manufacturer).startProduction(jobId))
+          .to.emit(tracker, "ProductionStarted")
+          .withArgs(jobId, await manufacturer.getAddress());
 
-      expect(job.status).to.equal(4n); // Done
-      expect(job.progress).to.equal(100n);
-      expect(job.endedAt).to.not.equal(0n);
+      expect(await tracker.getJobState(jobId)).to.equal(4); // Started
 
-      const count = await contract.getProgressCount(1);
-      expect(count).to.equal(2n);
+      await expect(tracker.connect(manufacturer).endProduction(jobId))
+          .to.emit(tracker, "ProductionEnded")
+          .withArgs(jobId, await manufacturer.getAddress());
 
-      const lastEntry = await contract.getProgressEntry(1, 1);
-      expect(lastEntry.progress).to.equal(100n);
-      expect(lastEntry.evidenceHash).to.equal(ZERO_HASH);
+      expect(await tracker.getJobState(jobId)).to.equal(5); // Done
     });
 
-    it("should reject endProduction if job is not started", async function () {
-      const { contract, manufacturer } = await createJobCreated();
+    it("reverts startProduction if state is not JobValidated", async function () {
+      const jobId = await createDraftJob();
 
       await expect(
-          contract.connect(manufacturer).endProduction(1)
-      ).to.be.revertedWith("Job not in Started status");
+          tracker.connect(manufacturer).startProduction(jobId)
+      )
+          .to.be.revertedWithCustomError(tracker, "InvalidState")
+          .withArgs(jobId, 3, 1); // expected JobValidated, actual Draft
     });
   });
 
-  describe("QA verification with visualTest", function () {
-    it("should allow QA verifier to verify product with visualTest", async function () {
-      const { contract, owner, qaVerifier } = await createDoneJob();
+  describe("qaTest", function () {
+    async function moveToDone(jobId: bigint, withExpert = true) {
+      await setupUsers(jobId, withExpert);
+      await uploadDataset(jobId);
+      await tracker.connect(dataValidator).verifyDataset(jobId, true, "");
+      await tracker.connect(manufacturer).startProduction(jobId);
+      await tracker.connect(manufacturer).endProduction(jobId);
+    }
 
-      await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
-      await contract.connect(qaVerifier).visualTest(1, dummyHash("d"));
+    it("passes QA and moves Done -> Verified", async function () {
+      const jobId = await createDraftJob();
+      await moveToDone(jobId);
 
-      const job = await contract.getJob(1);
+      await expect(tracker.connect(qaVerifier).qaTest(jobId, true, ""))
+          .to.emit(tracker, "QaTestResult")
+          .withArgs(jobId, true, "", await qaVerifier.getAddress());
 
-      expect(job.status).to.equal(5n); // Verified
-      expect(job.qaReportHash).to.equal(dummyHash("d"));
-      expect(job.verifiedAt).to.not.equal(0n);
+      expect(await tracker.getJobState(jobId)).to.equal(6); // Verified
     });
 
-    it("should not allow non-QA verifier to call visualTest", async function () {
-      const { contract, otherUser } = await createDoneJob();
+    it("fails QA and remains in Done", async function () {
+      const jobId = await createDraftJob();
+      await moveToDone(jobId);
 
       await expect(
-          contract.connect(otherUser).visualTest(1, dummyHash("d"))
-      ).to.be.revertedWith("Not QA verifier");
+          tracker.connect(qaVerifier).qaTest(jobId, false, "porosita fuori tolleranza")
+      )
+          .to.emit(tracker, "QaTestResult")
+          .withArgs(jobId, false, "porosita fuori tolleranza", await qaVerifier.getAddress());
+
+      expect(await tracker.getJobState(jobId)).to.equal(5); // Done
     });
 
-    it("should reject visualTest if job is not in Done status", async function () {
-      const { contract, owner, qaVerifier } = await createStartedJob();
-
-      await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
+    it("reverts on QA fail without reason", async function () {
+      const jobId = await createDraftJob();
+      await moveToDone(jobId);
 
       await expect(
-          contract.connect(qaVerifier).visualTest(1, dummyHash("d"))
-      ).to.be.revertedWith("Job not in Done status");
+          tracker.connect(qaVerifier).qaTest(jobId, false, "")
+      ).to.be.revertedWithCustomError(tracker, "EmptyString");
     });
   });
 
-  describe("QA verification with visualTestFinal", function () {
-    it("should allow QA verifier to verify product with visualTestFinal", async function () {
-      const { contract, owner, qaVerifier } = await createDoneJob();
+  describe("issueCertification", function () {
+    async function moveToVerified(jobId: bigint, withExpert = true) {
+      await setupUsers(jobId, withExpert);
+      await uploadDataset(jobId);
+      await tracker.connect(dataValidator).verifyDataset(jobId, true, "");
+      await tracker.connect(manufacturer).startProduction(jobId);
+      await tracker.connect(manufacturer).endProduction(jobId);
+      await tracker.connect(qaVerifier).qaTest(jobId, true, "");
+    }
 
-      await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
-      await contract.connect(qaVerifier).visualTestFinal(1, dummyHash("e"));
-
-      const job = await contract.getJob(1);
-
-      expect(job.status).to.equal(5n); // Verified
-      expect(job.qaReportHash).to.equal(dummyHash("e"));
-      expect(job.verifiedAt).to.not.equal(0n);
-    });
-
-    it("should not allow non-QA verifier to call visualTestFinal", async function () {
-      const { contract, otherUser } = await createDoneJob();
+    it("approves certification and moves Verified -> Certified", async function () {
+      const jobId = await createDraftJob();
+      await moveToVerified(jobId);
 
       await expect(
-          contract.connect(otherUser).visualTestFinal(1, dummyHash("e"))
-      ).to.be.revertedWith("Not QA verifier");
-    });
-
-    it("should reject visualTestFinal if job is not in Done status", async function () {
-      const { contract, owner, qaVerifier } = await createStartedJob();
-
-      await contract.connect(owner).setQaVerifier(qaVerifier.address, true);
-
-      await expect(
-          contract.connect(qaVerifier).visualTestFinal(1, dummyHash("e"))
-      ).to.be.revertedWith("Job not in Done status");
-    });
-  });
-
-  describe("Certification", function () {
-    it("should allow expert validator to certify after visualTest", async function () {
-      const { contract, owner, expertValidator } = await createVerifiedJobWithVisualTest();
-
-      await contract
-          .connect(owner)
-          .setExpertValidator(expertValidator.address, true);
-
-      await contract
-          .connect(expertValidator)
-          .issueCertification(1, dummyHash("f"));
-
-      const job = await contract.getJob(1);
-
-      expect(job.status).to.equal(6n); // Certified
-      expect(job.certificateHash).to.equal(dummyHash("f"));
-      expect(job.certifiedAt).to.not.equal(0n);
-    });
-
-    it("should allow expert validator to certify after visualTestFinal", async function () {
-      const { contract, owner, expertValidator } =
-          await createVerifiedJobWithVisualTestFinal();
-
-      await contract
-          .connect(owner)
-          .setExpertValidator(expertValidator.address, true);
-
-      await contract
-          .connect(expertValidator)
-          .issueCertification(1, dummyHash("9"));
-
-      const job = await contract.getJob(1);
-
-      expect(job.status).to.equal(6n); // Certified
-      expect(job.certificateHash).to.equal(dummyHash("9"));
-      expect(job.certifiedAt).to.not.equal(0n);
-    });
-
-    it("should not allow non-expert-validator to certify", async function () {
-      const { contract, otherUser } = await createVerifiedJobWithVisualTest();
-
-      await expect(
-          contract.connect(otherUser).issueCertification(1, dummyHash("f"))
-      ).to.be.revertedWith("Not expert validator");
-    });
-
-    it("should reject certification if job is not verified", async function () {
-      const { contract, owner, expertValidator } = await createDoneJob();
-
-      await contract
-          .connect(owner)
-          .setExpertValidator(expertValidator.address, true);
-
-      await expect(
-          contract
+          tracker
               .connect(expertValidator)
-              .issueCertification(1, dummyHash("f"))
-      ).to.be.revertedWith("Job not in Verified status");
+              .issueCertification(jobId, true, CERT_HASH, "ipfs://cert-1", "")
+      )
+          .to.emit(tracker, "CertificationDecision")
+          .withArgs(jobId, true, CERT_HASH, "ipfs://cert-1", "", await expertValidator.getAddress());
+
+      expect(await tracker.getJobState(jobId)).to.equal(7); // Certified
+
+      const [hash, uri, , uploadedBy] = await tracker.getCertificationDocument(jobId);
+      expect(hash).to.equal(CERT_HASH);
+      expect(uri).to.equal("ipfs://cert-1");
+      expect(uploadedBy).to.equal(await expertValidator.getAddress());
     });
 
-    it("should reject zero certificate hash", async function () {
-      const { contract, owner, expertValidator } =
-          await createVerifiedJobWithVisualTest();
-
-      await contract
-          .connect(owner)
-          .setExpertValidator(expertValidator.address, true);
+    it("rejects certification and remains in Verified", async function () {
+      const jobId = await createDraftJob();
+      await moveToVerified(jobId);
 
       await expect(
-          contract.connect(expertValidator).issueCertification(1, ZERO_HASH)
-      ).to.be.revertedWith("Invalid certificate hash");
+          tracker
+              .connect(expertValidator)
+              .issueCertification(jobId, false, ZERO_BYTES32, "", "evidenze insufficienti")
+      )
+          .to.emit(tracker, "CertificationDecision")
+          .withArgs(jobId, false, ZERO_BYTES32, "", "evidenze insufficienti", await expertValidator.getAddress());
+
+      expect(await tracker.getJobState(jobId)).to.equal(6); // Verified
+    });
+
+    it("reverts if certification approved with empty hash", async function () {
+      const jobId = await createDraftJob();
+      await moveToVerified(jobId);
+
+      await expect(
+          tracker
+              .connect(expertValidator)
+              .issueCertification(jobId, true, ZERO_BYTES32, "ipfs://cert-1", "")
+      ).to.be.revertedWithCustomError(tracker, "EmptyHash");
+    });
+
+    it("reverts if certification approved with empty uri", async function () {
+      const jobId = await createDraftJob();
+      await moveToVerified(jobId);
+
+      await expect(
+          tracker
+              .connect(expertValidator)
+              .issueCertification(jobId, true, CERT_HASH, "", "")
+      ).to.be.revertedWithCustomError(tracker, "EmptyString");
+    });
+
+    it("reverts if no expert is configured and someone tries to certify", async function () {
+      const jobId = await createDraftJob();
+      await moveToVerified(jobId, false);
+
+      await expect(
+          tracker
+              .connect(expertValidator)
+              .issueCertification(jobId, true, CERT_HASH, "ipfs://cert-1", "")
+      ).to.be.revertedWithCustomError(tracker, "Unauthorized");
     });
   });
 
-  describe("Read helpers", function () {
-    it("should revert when reading a non-existing job", async function () {
-      const { contract } = await deployFixture();
+  describe("full happy path", function () {
+    it("executes the complete workflow", async function () {
+      const jobId = await createDraftJob();
 
-      await expect(contract.getJob(999)).to.be.revertedWith(
-          "Job does not exist"
-      );
-    });
-
-    it("should revert when getting progress count for non-existing job", async function () {
-      const { contract } = await deployFixture();
-
-      await expect(contract.getProgressCount(999)).to.be.revertedWith(
-          "Job does not exist"
-      );
-    });
-
-    it("should revert when reading invalid progress entry index", async function () {
-      const { contract, manufacturer } = await createStartedJob();
-
-      await contract.connect(manufacturer).updateProgress(1, 20, dummyHash("a"));
-
-      await expect(contract.getProgressEntry(1, 99)).to.be.revertedWith(
-          "Invalid index"
-      );
-    });
-  });
-
-  describe("Full workflows", function () {
-    it("should execute the full workflow using visualTest", async function () {
-      const {
-        contract,
-        owner,
-        manufacturer,
-        qaVerifier,
-        expertValidator,
-      } = await deployFixture();
-
-      await contract
-          .connect(owner)
+      await tracker
+          .connect(manufacturer)
           .setUpUsers(
-              manufacturer.address,
-              qaVerifier.address,
-              expertValidator.address
+              jobId,
+              await dataValidator.getAddress(),
+              await qaVerifier.getAddress(),
+              await expertValidator.getAddress()
           );
 
-      await contract.connect(owner).createDraft(1);
-
-      await contract
+      await tracker
           .connect(manufacturer)
-          .createJob(1, dummyHash("1"), dummyHash("2"), dummyHash("3"));
+          .uploadManufacturingDataset(jobId, DATASET_HASH, "ipfs://dataset-happy");
 
-      await contract.connect(manufacturer).startProduction(1);
-      await contract.connect(manufacturer).updateProgress(1, 30, dummyHash("a"));
-      await contract.connect(manufacturer).updateProgress(1, 90, dummyHash("b"));
-      await contract.connect(manufacturer).endProduction(1);
-
-      await contract.connect(qaVerifier).visualTest(1, dummyHash("c"));
-
-      await contract
+      await tracker.connect(dataValidator).verifyDataset(jobId, true, "");
+      await tracker.connect(manufacturer).startProduction(jobId);
+      await tracker.connect(manufacturer).endProduction(jobId);
+      await tracker.connect(qaVerifier).qaTest(jobId, true, "");
+      await tracker
           .connect(expertValidator)
-          .issueCertification(1, dummyHash("d"));
+          .issueCertification(jobId, true, CERT_HASH, "ipfs://cert-happy", "");
 
-      const job = await contract.getJob(1);
+      expect(await tracker.getJobState(jobId)).to.equal(7); // Certified
 
-      expect(job.status).to.equal(6n); // Certified
-      expect(job.progress).to.equal(100n);
-      expect(job.qaReportHash).to.equal(dummyHash("c"));
-      expect(job.certificateHash).to.equal(dummyHash("d"));
-
-      const count = await contract.getProgressCount(1);
-      expect(count).to.equal(3n);
-    });
-
-    it("should execute the full workflow using visualTestFinal", async function () {
-      const {
-        contract,
-        owner,
-        manufacturer,
-        qaVerifier,
-        expertValidator,
-      } = await deployFixture();
-
-      await contract
-          .connect(owner)
-          .setUpUsers(
-              manufacturer.address,
-              qaVerifier.address,
-              expertValidator.address
-          );
-
-      await contract.connect(owner).createDraft(2);
-
-      await contract
-          .connect(manufacturer)
-          .createJob(2, dummyHash("5"), dummyHash("6"), dummyHash("7"));
-
-      await contract.connect(manufacturer).startProduction(2);
-      await contract.connect(manufacturer).updateProgress(2, 40, dummyHash("8"));
-      await contract.connect(manufacturer).endProduction(2);
-
-      await contract.connect(qaVerifier).visualTestFinal(2, dummyHash("9"));
-
-      await contract
-          .connect(expertValidator)
-          .issueCertification(2, dummyHash("a"));
-
-      const job = await contract.getJob(2);
-
-      expect(job.status).to.equal(6n); // Certified
-      expect(job.progress).to.equal(100n);
-      expect(job.qaReportHash).to.equal(dummyHash("9"));
-      expect(job.certificateHash).to.equal(dummyHash("a"));
+      const timestamps = await tracker.getJobTimestamps(jobId);
+      expect(timestamps.createdAt).to.be.gt(0);
+      expect(timestamps.validatedAt).to.be.gt(0);
+      expect(timestamps.startedAt).to.be.gt(0);
+      expect(timestamps.doneAt).to.be.gt(0);
+      expect(timestamps.verifiedAt).to.be.gt(0);
+      expect(timestamps.certifiedAt).to.be.gt(0);
     });
   });
 });
