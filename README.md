@@ -232,6 +232,12 @@ Esecuzione:
 
 ```bash
 npx hardhat run scripts/deploy.ts
+
+```
+Oppure su Etherna:
+```bash
+npx hardhat run scripts/deploy.ts --network besu
+
 ```
 
 ## Funzioni principali
