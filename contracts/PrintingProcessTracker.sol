@@ -6,7 +6,7 @@ contract PrintingProcessTracker {
     enum State {
         None,
         Draft,
-        JobCreated,
+        JobUpdated,
         JobValidated,
         Started,
         Done,
@@ -271,7 +271,8 @@ contract PrintingProcessTracker {
 
         emit ManufacturingDatasetUploaded(jobId, datasetHash, datasetURI, msg.sender);
 
-        _changeState(jobId, State.JobCreated);
+        _changeState(jobId, State.JobUpdated);
+
     }
 
     // =========================================================
@@ -286,7 +287,7 @@ contract PrintingProcessTracker {
     external
     onlyExistingJob(jobId)
     onlyJobDataValidator(jobId)
-    inState(jobId, State.JobCreated)
+    inState(jobId, State.JobUpdated)
     {
         Job storage job = jobs[jobId];
 
@@ -296,6 +297,7 @@ contract PrintingProcessTracker {
 
             emit DatasetVerificationResult(jobId, true, "", msg.sender);
             _changeState(jobId, State.JobValidated);
+
         } else {
             if (bytes(reason).length == 0) revert EmptyString();
 
@@ -303,6 +305,7 @@ contract PrintingProcessTracker {
 
             emit DatasetVerificationResult(jobId, false, reason, msg.sender);
             _changeState(jobId, State.Draft);
+
         }
     }
 
@@ -321,6 +324,7 @@ contract PrintingProcessTracker {
 
         emit ProductionStarted(jobId, msg.sender);
         _changeState(jobId, State.Started);
+
     }
 
     // =========================================================
@@ -338,6 +342,7 @@ contract PrintingProcessTracker {
 
         emit ProductionEnded(jobId, msg.sender);
         _changeState(jobId, State.Done);
+
     }
 
     // =========================================================
@@ -362,6 +367,7 @@ contract PrintingProcessTracker {
 
             emit QaTestResult(jobId, true, "", msg.sender);
             _changeState(jobId, State.Verified);
+
         } else {
             if (bytes(reason).length == 0) revert EmptyString();
 
@@ -413,6 +419,7 @@ contract PrintingProcessTracker {
             );
 
             _changeState(jobId, State.Certified);
+
         } else {
             if (bytes(reason).length == 0) revert EmptyString();
 
